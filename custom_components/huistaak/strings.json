@@ -1,0 +1,36 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to Huistaak",
+        "description": "Connect Home Assistant to your Huistaak server.",
+        "data": {
+          "url": "URL (e.g. http://192.168.1.50:3552)",
+          "token": "API token (leave empty if auth is disabled)",
+          "default_member": "Default member name (for completions made from Home Assistant)"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Failed to connect to the Huistaak server.",
+      "invalid_auth": "Invalid API token."
+    },
+    "abort": {
+      "already_configured": "This Huistaak server is already configured."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Huistaak settings",
+        "description": "Link Home Assistant users to Huistaak members. Completions made by a linked user are attributed to that member; unlinked users fall back to the default member.",
+        "data": {
+          "default_member": "Default member name (fallback when a user has no mapping)"
+        }
+      }
+    },
+    "abort": {
+      "cannot_connect": "Failed to connect to the Huistaak server."
+    }
+  }
+}

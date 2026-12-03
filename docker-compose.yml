@@ -1,0 +1,24 @@
+services:
+  huistaak:
+    build: .
+    image: huistaak:latest
+    container_name: huistaak
+    restart: unless-stopped
+    # The image ships /data owned by uid 65532 (nonroot). A fresh *named*
+    # volume inherits that ownership. If you bind-mount a host directory
+    # instead, make it writable by uid 65532, e.g.:
+    #   sudo chown -R 65532:65532 ./huistaak-data
+    # or run the container as your own uid with:  user: "1000:1000"
+    ports:
+      - "3552:3552"
+    environment:
+      # Shared household API token (required for Home Assistant integration).
+      # Generate one with: openssl rand -hex 16
+      - HUISTAAK_TOKEN=${HUISTAAK_TOKEN:-}
+      - HUISTAAK_PORT=3552
+      - TZ=${TZ:-Europe/Amsterdam}
+    volumes:
+      - huistaak-data:/data
+
+volumes:
+  huistaak-data:
