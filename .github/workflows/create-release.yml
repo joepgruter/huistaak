@@ -102,14 +102,16 @@ jobs:
         uses: docker/login-action@v3
         with:
           registry: ghcr.io
-          username: joepgruter
-          password: ${{ secrets.GHCR_TOKEN }}
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
 
       - name: Build and push container
         uses: docker/build-push-action@v6
         with:
           context: .
           push: true
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
           tags: |
             ghcr.io/${{ github.repository }}:${{ needs.release.outputs.tag }}
             ghcr.io/${{ github.repository }}:latest
