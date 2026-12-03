@@ -7,7 +7,6 @@ dist/
 /data
 /tmp
 .DS_Store
-.env
 __pycache__/
 *.py[cod]
 .env

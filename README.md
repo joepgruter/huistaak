@@ -194,6 +194,24 @@ go run ./cmd/huistaak            # serves API + built frontend on :3552
 cd web && npm install && npm run dev
 ```
 
+### Build and push to GitHub Container Registry
+
+For the normal release flow, use the **Create Release** workflow in the
+repository's Actions tab. Choose `patch`, `minor`, or `major`; it creates the
+next SemVer release with generated notes and publishes the versioned and
+`latest` images to GHCR.
+
+Authenticate with GitHub CLI or provide a GitHub token with package write access:
+
+```bash
+gh auth login
+./scripts/build-and-push.sh
+```
+
+The script pushes `ghcr.io/joepgruter/huistaak:latest` and a tag matching the
+current Git commit. Override the image with `GHCR_IMAGE` or provide credentials
+with `GHCR_USERNAME` and `GHCR_TOKEN`.
+
 The frontend (`web/`) is a Svelte 5 SPA embedded into the binary with
 `go:embed`; `go build` after `npm run build` picks it up.
 
