@@ -3,19 +3,29 @@
 from __future__ import annotations
 
 import logging
+from pathlib import Path
 
 import voluptuous as vol
+from homeassistant.components.frontend import add_extra_js_url
+from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_TOKEN, CONF_URL
 from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
+from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.typing import ConfigType
 
 from .api import HuistaakAuthError, HuistaakClient, HuistaakApiError
 from .const import CONF_DEFAULT_MEMBER, DOMAIN, PLATFORMS, USER_MEMBER_MAP
 from .coordinator import HuistaakCoordinator
 
 _LOGGER = logging.getLogger(__name__)
+
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+
+CARD_FILE = Path(__file__).parent / "frontend" / "huistaak-card.js"
+CARD_URL = "/huistaak/huistaak-card.js"
 
 SERVICE_COMPLETE_TASK = "complete_task"
 SERVICE_ADD_SHOPPING_ITEM = "add_shopping_item"
@@ -63,6 +73,17 @@ class HuistaakRuntimeData:
         if user_id and user_id in self.user_member_map:
             return self.user_member_map[user_id]
         return self.default_member_id
+
+
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    """Serve the Huistaak Lovelace card and load it on every dashboard."""
+    await hass.http.async_register_static_paths(
+        [StaticPathConfig(CARD_URL, str(CARD_FILE), False)]
+    )
+    # File mtime busts the browser cache whenever HACS ships a new card.
+    mtime = (await hass.async_add_executor_job(CARD_FILE.stat)).st_mtime
+    add_extra_js_url(hass, f"{CARD_URL}?v={int(mtime)}")
+    return True
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:

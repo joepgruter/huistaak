@@ -3,6 +3,7 @@
   "name": "Huistaak",
   "codeowners": ["@joepgruter"],
   "config_flow": true,
+  "dependencies": ["frontend", "http"],
   "documentation": "https://github.com/joepgruter/huistaak",
   "integration_type": "hub",
   "iot_class": "local_polling",

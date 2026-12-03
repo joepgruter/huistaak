@@ -97,9 +97,7 @@ class HuistaakTasksTodo(_HuistaakTodoBase):
                     summary=inst.get("task_title") or "Task",
                     status=TodoItemStatus.NEEDS_ACTION,
                     due=due,
-                    description=(
-                        f"due: {inst.get('due_at', '')}"
-                    ),
+                    description=(inst.get("assignee") or {}).get("name", ""),
                 )
             )
         return items

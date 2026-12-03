@@ -101,6 +101,18 @@ You get:
 - **To-do lists** — `todo.huistaak_tasks` and `todo.huistaak_shopping_list`,
   usable from the Lovelace to-do card. Checking items off syncs back to
   Huistaak; changes in Huistaak show up in HA automatically.
+- **Dashboard card** — `custom:huistaak-card`, loaded automatically by the
+  integration (no separate resource needed). Edit a dashboard → Add card →
+  search "Huistaak". Shows open tasks grouped Overdue / Today / Upcoming with
+  assignee and due time, plus the shopping list with an add box. Options:
+
+  ```yaml
+  type: custom:huistaak-card
+  title: Huistaak                              # optional
+  tasks_entity: todo.huistaak_tasks            # optional
+  shopping_entity: todo.huistaak_shopping_list # optional
+  show_shopping: true                          # optional
+  ```
 - **Sensors** — overdue tasks, open tasks, completed last 7 days, shopping
   to buy.
 - **Services**
