@@ -201,6 +201,9 @@ repository's Actions tab. Choose `patch`, `minor`, or `major`; it creates the
 next SemVer release with generated notes and publishes the versioned and
 `latest` images to GHCR.
 
+The workflow expects a repository secret named `GHCR_TOKEN` containing a GitHub
+token with `write:packages` permission.
+
 Authenticate with GitHub CLI or provide a GitHub token with package write access:
 
 ```bash
