@@ -89,6 +89,9 @@ jobs:
     name: Publish container
     needs: release
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
     steps:
       - name: Check out released commit
         uses: actions/checkout@v4
