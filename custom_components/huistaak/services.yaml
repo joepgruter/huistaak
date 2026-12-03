@@ -1,49 +1,35 @@
-{
-  "domain": "huistaak",
-  "services": {
-    "complete_task": {
-      "name": "Complete task",
-      "description": "Complete the current pending instance of a Huistaak task.",
-      "fields": {
-        "instance_id": {
-          "name": "Instance ID",
-          "description": "The task instance ID (visible in the app URL or via the API).",
-          "required": true,
-          "example": 42
-        },
-        "member_id": {
-          "name": "Member ID",
-          "description": "Member to attribute the completion to (defaults to the configured default member).",
-          "example": 1
-        }
-      }
-    },
-    "add_shopping_item": {
-      "name": "Add shopping item",
-      "description": "Add an item to the Huistaak shopping list.",
-      "fields": {
-        "name": {
-          "name": "Name",
-          "description": "What to buy.",
-          "required": true,
-          "example": "Milk"
-        },
-        "quantity": {
-          "name": "Quantity",
-          "description": "Optional quantity, e.g. '2 L'.",
-          "example": "2 L"
-        },
-        "category": {
-          "name": "Category",
-          "description": "Optional category, e.g. 'Dairy'.",
-          "example": "Dairy"
-        },
-        "store": {
-          "name": "Store",
-          "description": "Optional store, e.g. 'Albert Heijn'.",
-          "example": "Albert Heijn"
-        }
-      }
-    }
-  }
-}
+# Names and descriptions live in translations/*.json.
+complete_task:
+  fields:
+    task_id:
+      required: true
+      example: 42
+      selector:
+        number:
+          min: 1
+          mode: box
+    member_id:
+      example: 1
+      selector:
+        number:
+          min: 1
+          mode: box
+add_shopping_item:
+  fields:
+    name:
+      required: true
+      example: "Melk"
+      selector:
+        text:
+    quantity:
+      example: "2 L"
+      selector:
+        text:
+    category:
+      example: "Zuivel"
+      selector:
+        text:
+    store:
+      example: "Albert Heijn"
+      selector:
+        text:

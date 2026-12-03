@@ -91,6 +91,17 @@ class HuistaakClient:
             member_id=member_id,
         )
 
+    async def async_complete_task(
+        self, task_id: int, member_id: int | None = None
+    ) -> dict[str, Any]:
+        """Complete the task's current pending instance."""
+        return await self._request(
+            "POST",
+            f"/tasks/{task_id}/complete",
+            {"member_id": member_id},
+            member_id=member_id,
+        )
+
     async def async_reopen_instance(
         self, instance_id: int, member_id: int | None = None
     ) -> dict[str, Any]:
@@ -109,10 +120,8 @@ class HuistaakClient:
         )
 
     # -- shopping ---------------------------------------------------------------
-    async def async_get_shopping(self, include_checked: bool = True) -> list[dict[str, Any]]:
-        return await self._request(
-            "GET", f"/shopping?include_checked={'true' if include_checked else 'false'}"
-        )
+    async def async_get_shopping(self) -> list[dict[str, Any]]:
+        return await self._request("GET", "/shopping?include_checked=true")
 
     async def async_create_shopping(
         self,
@@ -135,26 +144,11 @@ class HuistaakClient:
             member_id=created_by,
         )
 
-    async def async_update_shopping(
-        self,
-        item_id: int,
-        name: str | None = None,
-        quantity: str | None = None,
-        category: str | None = None,
-        store: str | None = None,
-        member_id: int | None = None,
+    async def async_rename_shopping(
+        self, item_id: int, name: str, member_id: int | None = None
     ) -> dict[str, Any]:
-        body: dict[str, Any] = {}
-        if name is not None:
-            body["name"] = name
-        if quantity is not None:
-            body["quantity"] = quantity
-        if category is not None:
-            body["category"] = category
-        if store is not None:
-            body["store"] = store
         return await self._request(
-            "PATCH", f"/shopping/{item_id}", body, member_id=member_id
+            "PATCH", f"/shopping/{item_id}", {"name": name}, member_id=member_id
         )
 
     async def async_check_shopping(
@@ -180,15 +174,10 @@ class HuistaakClient:
 
     # -- combined fetch used by the coordinator ------------------------------------
     async def async_gather_all(self) -> tuple[
-        list[dict[str, Any]],
-        list[dict[str, Any]],
-        list[dict[str, Any]],
-        dict[str, Any],
+        list[dict[str, Any]], list[dict[str, Any]], dict[str, Any]
     ]:
-        instances, shopping, members, summary = await asyncio.gather(
+        return await asyncio.gather(
             self.async_get_open_instances(),
             self.async_get_shopping(),
-            self.async_get_members(),
             self.async_get_summary(),
         )
-        return instances, shopping, members, summary

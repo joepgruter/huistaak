@@ -1,0 +1,4 @@
+- Record every change to members, tasks, occurrences or shopping in the audit log.
+- Write all user-facing interface text in Dutch.
+- Keep `/data` writable by uid 65532 in the Dockerfile so named volumes inherit that ownership.
+- Run `npm run build` in `web/` before building the Go binary.

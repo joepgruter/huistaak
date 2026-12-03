@@ -6,8 +6,7 @@
         "description": "Connect Home Assistant to your Huistaak server.",
         "data": {
           "url": "URL (e.g. http://192.168.1.50:3552)",
-          "token": "API token (leave empty if auth is disabled)",
-          "default_member": "Default member name (for completions made from Home Assistant)"
+          "token": "API token (leave empty if auth is disabled)"
         }
       }
     },
@@ -25,12 +24,74 @@
         "title": "Huistaak settings",
         "description": "Link Home Assistant users to Huistaak members. Completions made by a linked user are attributed to that member; unlinked users fall back to the default member.",
         "data": {
-          "default_member": "Default member name (fallback when a user has no mapping)"
+          "default_member": "Default member (fallback when a user has no link)"
         }
       }
     },
     "abort": {
       "cannot_connect": "Failed to connect to the Huistaak server."
+    }
+  },
+  "entity": {
+    "todo": {
+      "tasks": {
+        "name": "Tasks"
+      },
+      "shopping": {
+        "name": "Shopping list"
+      }
+    },
+    "sensor": {
+      "overdue_tasks": {
+        "name": "Overdue tasks"
+      },
+      "pending_open": {
+        "name": "Open tasks"
+      },
+      "completed_last_7d": {
+        "name": "Completed last 7 days"
+      },
+      "shopping_unchecked": {
+        "name": "Shopping to buy"
+      }
+    }
+  },
+  "services": {
+    "complete_task": {
+      "name": "Complete task",
+      "description": "Complete the current pending occurrence of a Huistaak task.",
+      "fields": {
+        "task_id": {
+          "name": "Task ID",
+          "description": "The task ID (visible in the app URL or via the API)."
+        },
+        "member_id": {
+          "name": "Member ID",
+          "description": "Member to attribute the completion to (defaults to the acting user's linked member, then the default member)."
+        }
+      }
+    },
+    "add_shopping_item": {
+      "name": "Add shopping item",
+      "description": "Add an item to the Huistaak shopping list.",
+      "fields": {
+        "name": {
+          "name": "Name",
+          "description": "What to buy."
+        },
+        "quantity": {
+          "name": "Quantity",
+          "description": "Optional quantity, e.g. '2 L'."
+        },
+        "category": {
+          "name": "Category",
+          "description": "Optional category, e.g. 'Dairy'."
+        },
+        "store": {
+          "name": "Store",
+          "description": "Optional store, e.g. 'Albert Heijn'."
+        }
+      }
     }
   }
 }

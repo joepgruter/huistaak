@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import logging
 from pathlib import Path
 
 import voluptuous as vol
@@ -11,7 +10,11 @@ from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_TOKEN, CONF_URL
 from homeassistant.core import HomeAssistant, ServiceCall
-from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
+from homeassistant.exceptions import (
+    ConfigEntryAuthFailed,
+    ConfigEntryNotReady,
+    ServiceValidationError,
+)
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.typing import ConfigType
@@ -19,8 +22,6 @@ from homeassistant.helpers.typing import ConfigType
 from .api import HuistaakAuthError, HuistaakClient, HuistaakApiError
 from .const import CONF_DEFAULT_MEMBER, DOMAIN, PLATFORMS, USER_MEMBER_MAP
 from .coordinator import HuistaakCoordinator
-
-_LOGGER = logging.getLogger(__name__)
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
@@ -32,7 +33,7 @@ SERVICE_ADD_SHOPPING_ITEM = "add_shopping_item"
 
 SCHEMA_COMPLETE_TASK = vol.Schema(
     {
-        vol.Required("instance_id"): vol.Coerce(int),
+        vol.Required("task_id"): vol.Coerce(int),
         vol.Optional("member_id"): vol.Coerce(int),
     }
 )
@@ -75,14 +76,61 @@ class HuistaakRuntimeData:
         return self.default_member_id
 
 
+def resolve_default_member(raw, members: list[dict]) -> int | None:
+    """Default member as stored: a member id, or a name from versions before 1.2."""
+    for m in members:
+        if str(m["id"]) == str(raw) or (raw and m["name"] == raw):
+            return m["id"]
+    return None
+
+
+def _runtime(hass: HomeAssistant) -> HuistaakRuntimeData:
+    # shortcut: uses the first loaded server, add a config-entry field if one HA needs several.
+    runtimes = list(hass.data.get(DOMAIN, {}).values())
+    if not runtimes:
+        raise ServiceValidationError("Huistaak is niet geladen.")
+    return runtimes[0]
+
+
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Serve the Huistaak Lovelace card and load it on every dashboard."""
+    """Serve the Huistaak Lovelace card and register the actions."""
     await hass.http.async_register_static_paths(
         [StaticPathConfig(CARD_URL, str(CARD_FILE), False)]
     )
     # File mtime busts the browser cache whenever HACS ships a new card.
     mtime = (await hass.async_add_executor_job(CARD_FILE.stat)).st_mtime
     add_extra_js_url(hass, f"{CARD_URL}?v={int(mtime)}")
+
+    async def async_complete_task(call: ServiceCall) -> None:
+        """Complete a task's current pending instance, attributing it to a member."""
+        runtime = _runtime(hass)
+        member_id = call.data.get("member_id") or runtime.member_id_for_context(
+            call.context
+        )
+        await runtime.client.async_complete_task(call.data["task_id"], member_id)
+        await runtime.coordinator.async_request_refresh()
+
+    async def async_add_shopping_item(call: ServiceCall) -> None:
+        """Add an item to the shopping list."""
+        runtime = _runtime(hass)
+        await runtime.client.async_create_shopping(
+            call.data["name"],
+            call.data["quantity"],
+            call.data["category"],
+            call.data["store"],
+            created_by=runtime.member_id_for_context(call.context),
+        )
+        await runtime.coordinator.async_request_refresh()
+
+    hass.services.async_register(
+        DOMAIN, SERVICE_COMPLETE_TASK, async_complete_task, schema=SCHEMA_COMPLETE_TASK
+    )
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_ADD_SHOPPING_ITEM,
+        async_add_shopping_item,
+        schema=SCHEMA_ADD_SHOPPING_ITEM,
+    )
     return True
 
 
@@ -102,12 +150,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     except HuistaakApiError as err:
         raise ConfigEntryNotReady from err
 
-    member_by_name = {m["name"]: m["id"] for m in members}
     member_ids = {m["id"] for m in members}
-    default_member_name = (
-        entry.options.get(CONF_DEFAULT_MEMBER) or entry.data.get(CONF_DEFAULT_MEMBER, "")
+    default_member_id = resolve_default_member(
+        entry.options.get(CONF_DEFAULT_MEMBER, entry.data.get(CONF_DEFAULT_MEMBER)),
+        members,
     )
-    default_member_id = member_by_name.get(default_member_name) if default_member_name else None
 
     # Home Assistant user -> Huistaak member linking (options flow), filtered
     # against members that still exist.
@@ -131,39 +178,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     )
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
-
-    async def async_complete_task(call: ServiceCall) -> None:
-        """Complete a task instance, attributing it to a member."""
-        runtime: HuistaakRuntimeData = hass.data[DOMAIN][entry.entry_id]
-        member_id = call.data.get("member_id") or runtime.member_id_for_context(
-            call.context
-        )
-        await runtime.client.async_complete_instance(
-            call.data["instance_id"], member_id
-        )
-        await runtime.coordinator.async_request_refresh()
-
-    async def async_add_shopping_item(call: ServiceCall) -> None:
-        """Add an item to the shopping list."""
-        runtime: HuistaakRuntimeData = hass.data[DOMAIN][entry.entry_id]
-        await runtime.client.async_create_shopping(
-            call.data["name"],
-            call.data.get("quantity", ""),
-            call.data.get("category", ""),
-            call.data.get("store", ""),
-            created_by=runtime.member_id_for_context(call.context),
-        )
-        await runtime.coordinator.async_request_refresh()
-
-    hass.services.async_register(
-        DOMAIN, SERVICE_COMPLETE_TASK, async_complete_task, schema=SCHEMA_COMPLETE_TASK
-    )
-    hass.services.async_register(
-        DOMAIN,
-        SERVICE_ADD_SHOPPING_ITEM,
-        async_add_shopping_item,
-        schema=SCHEMA_ADD_SHOPPING_ITEM,
-    )
 
     entry.async_on_unload(entry.add_update_listener(async_reload_entry))
     return True

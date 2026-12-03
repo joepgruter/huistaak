@@ -37,17 +37,16 @@ func (s *Server) auth(next http.HandlerFunc) http.HandlerFunc {
 				return
 			}
 		}
-		if mid := r.Header.Get("X-Huistaak-Member"); mid != "" {
-			if id, err := strconv.ParseInt(mid, 10, 64); err == nil && id > 0 {
-				source := r.Header.Get("X-Huistaak-Source")
-				if source == "" {
-					source = "web"
-				}
-				r = r.WithContext(store.WithActor(r.Context(), &store.Actor{
-					MemberID: &id,
-					Source:   source,
-				}))
+		// A named source (e.g. home-assistant) is recorded even without a member.
+		actor := &store.Actor{Source: r.Header.Get("X-Huistaak-Source")}
+		if id, err := strconv.ParseInt(r.Header.Get("X-Huistaak-Member"), 10, 64); err == nil && id > 0 {
+			actor.MemberID = &id
+			if actor.Source == "" {
+				actor.Source = "web"
 			}
+		}
+		if actor.MemberID != nil || actor.Source != "" {
+			r = r.WithContext(store.WithActor(r.Context(), actor))
 		}
 		next(w, r)
 	}

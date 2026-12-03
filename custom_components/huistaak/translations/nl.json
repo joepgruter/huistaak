@@ -1,0 +1,97 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Verbinden met Huistaak",
+        "description": "Verbind Home Assistant met je Huistaak-server.",
+        "data": {
+          "url": "URL (bijv. http://192.168.1.50:3552)",
+          "token": "API-token (leeg laten als authenticatie uit staat)"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Kan geen verbinding maken met de Huistaak-server.",
+      "invalid_auth": "Ongeldige API-token."
+    },
+    "abort": {
+      "already_configured": "Deze Huistaak-server is al ingesteld."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Huistaak-instellingen",
+        "description": "Koppel Home Assistant-gebruikers aan Huistaak-leden. Wat een gekoppelde gebruiker afvinkt, telt voor dat lid; niet-gekoppelde gebruikers vallen terug op het standaardlid.",
+        "data": {
+          "default_member": "Standaardlid (als een gebruiker niet gekoppeld is)"
+        }
+      }
+    },
+    "abort": {
+      "cannot_connect": "Kan geen verbinding maken met de Huistaak-server."
+    }
+  },
+  "entity": {
+    "todo": {
+      "tasks": {
+        "name": "Taken"
+      },
+      "shopping": {
+        "name": "Boodschappenlijst"
+      }
+    },
+    "sensor": {
+      "overdue_tasks": {
+        "name": "Te late taken"
+      },
+      "pending_open": {
+        "name": "Open taken"
+      },
+      "completed_last_7d": {
+        "name": "Gedaan afgelopen 7 dagen"
+      },
+      "shopping_unchecked": {
+        "name": "Nog te kopen"
+      }
+    }
+  },
+  "services": {
+    "complete_task": {
+      "name": "Taak afvinken",
+      "description": "Vink de huidige openstaande keer van een Huistaak-taak af.",
+      "fields": {
+        "task_id": {
+          "name": "Taak-ID",
+          "description": "Het taak-ID (zichtbaar in de URL van de app of via de API)."
+        },
+        "member_id": {
+          "name": "Lid-ID",
+          "description": "Lid dat de taak heeft gedaan (standaard het gekoppelde lid van de gebruiker, anders het standaardlid)."
+        }
+      }
+    },
+    "add_shopping_item": {
+      "name": "Boodschap toevoegen",
+      "description": "Zet een item op de Huistaak-boodschappenlijst.",
+      "fields": {
+        "name": {
+          "name": "Naam",
+          "description": "Wat er gekocht moet worden."
+        },
+        "quantity": {
+          "name": "Hoeveelheid",
+          "description": "Optionele hoeveelheid, bijv. '2 L'."
+        },
+        "category": {
+          "name": "Categorie",
+          "description": "Optionele categorie, bijv. 'Zuivel'."
+        },
+        "store": {
+          "name": "Winkel",
+          "description": "Optionele winkel, bijv. 'Albert Heijn'."
+        }
+      }
+    }
+  }
+}

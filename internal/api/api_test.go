@@ -390,6 +390,14 @@ func TestAuditLog(t *testing.T) {
 	// Member with no member header -> source defaults to "web", member_id nil.
 	do(t, ts, "PATCH", "/api/v1/members/"+itoa(memberID), map[string]any{"color": "#00ff00"}, http.StatusOK)
 
+	// Source header without a member (Home Assistant with no default member).
+	do(t, ts, "POST", "/api/v1/shopping", map[string]any{"name": "Milk"},
+		http.StatusCreated, map[string]string{"X-Huistaak-Source": "home-assistant"})
+	newest := doList(t, ts, "GET", "/api/v1/audit?limit=1", http.StatusOK)[0]
+	if newest["source"] != "home-assistant" || newest["member_id"] != nil {
+		t.Fatalf("source-only request should be logged as home-assistant without member: %v", newest)
+	}
+
 	audit := doList(t, ts, "GET", "/api/v1/audit?limit=50", http.StatusOK)
 	if len(audit) < 7 {
 		t.Fatalf("expected >=7 audit entries, got %d: %v", len(audit), audit)
@@ -416,7 +424,7 @@ func TestAuditLog(t *testing.T) {
 			if e["member_id"] != nil {
 				t.Fatalf("member update without header should be anonymous: %v", e)
 			}
-		} else if sources[i] != "web" {
+		} else if sources[i] != "web" && sources[i] != "home-assistant" {
 			t.Fatalf("expected source web, got %v", e)
 		}
 	}
@@ -426,7 +434,7 @@ func TestAuditLog(t *testing.T) {
 
 	// Filter by entity type.
 	shopAudit := doList(t, ts, "GET", "/api/v1/audit?entity_type=shopping", http.StatusOK)
-	if len(shopAudit) != 3 { // create, check, delete
+	if len(shopAudit) != 4 { // create, check, delete, create (Milk)
 		t.Fatalf("expected 3 shopping entries, got %d", len(shopAudit))
 	}
 

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import logging
 from datetime import datetime, timezone
 from typing import Any
 
@@ -20,11 +19,15 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from .const import DOMAIN
 from .coordinator import HuistaakCoordinator
 
-_LOGGER = logging.getLogger(__name__)
-
 
 def _parse_due(raw: str) -> datetime:
     return datetime.fromisoformat(raw.replace("Z", "+00:00")).astimezone(timezone.utc)
+
+
+def _shopping_summary(s: dict[str, Any]) -> str:
+    """Text Home Assistant shows for a shopping item: 'name (quantity)'."""
+    summary = s.get("name") or "Item"
+    return f"{summary} ({s['quantity']})" if s.get("quantity") else summary
 
 
 async def async_setup_entry(
@@ -40,16 +43,16 @@ class _HuistaakTodoBase(CoordinatorEntity[HuistaakCoordinator], TodoListEntity):
     """Shared behavior for Huistaak todo entities."""
 
     _attr_has_entity_name = True
+    _kind: str  # unique_id suffix, set by subclasses
+    _object_id: str  # entity_id for new installs, set by subclasses
 
     def __init__(self, entry: ConfigEntry, runtime) -> None:
         super().__init__(runtime.coordinator)
-        self._entry = entry
         self._runtime = runtime
-        self._attr_unique_id = f"{entry.entry_id}-{self.entity_kind}"
-
-    @property
-    def entity_kind(self) -> str:  # pragma: no cover - overridden
-        return "base"
+        # Only used for new registry entries; existing installs keep their IDs.
+        self.entity_id = f"todo.{self._object_id}"
+        self._attr_unique_id = f"{entry.entry_id}-{self._kind}"
+        self._attr_device_info = runtime.coordinator.device_info
 
     @property
     def _member_id(self) -> int | None:
@@ -71,22 +74,18 @@ class _HuistaakTodoBase(CoordinatorEntity[HuistaakCoordinator], TodoListEntity):
 class HuistaakTasksTodo(_HuistaakTodoBase):
     """Open household tasks as a to-do list."""
 
-    _attr_name = "Tasks"
+    _kind = "tasks"
+    _object_id = "huistaak_tasks"
+    _attr_translation_key = "tasks"
+    _attr_icon = "mdi:checkbox-marked-circle-outline"
     _attr_supported_features = (
         TodoListEntityFeature.CREATE_TODO_ITEM | TodoListEntityFeature.UPDATE_TODO_ITEM
     )
 
     @property
-    def entity_kind(self) -> str:
-        return "tasks"
-
-    @property
-    def icon(self) -> str:
-        return "mdi:checkbox-marked-circle-outline"
-
-    async def async_get_todo_items(self) -> list[TodoItem]:
+    def todo_items(self) -> list[TodoItem]:
         items: list[TodoItem] = []
-        for inst in self.coordinator.data.get("instances", []):
+        for inst in self.coordinator.data["instances"]:
             try:
                 due = _parse_due(inst["due_at"])
             except (KeyError, ValueError):
@@ -94,7 +93,7 @@ class HuistaakTasksTodo(_HuistaakTodoBase):
             items.append(
                 TodoItem(
                     uid=str(inst["id"]),
-                    summary=inst.get("task_title") or "Task",
+                    summary=inst.get("task_title") or "Taak",
                     status=TodoItemStatus.NEEDS_ACTION,
                     due=due,
                     description=(inst.get("assignee") or {}).get("name", ""),
@@ -122,42 +121,33 @@ class HuistaakTasksTodo(_HuistaakTodoBase):
 class HuistaakShoppingTodo(_HuistaakTodoBase):
     """Shopping list as a to-do list."""
 
-    _attr_name = "Shopping list"
+    _kind = "shopping"
+    _object_id = "huistaak_shopping_list"
+    _attr_translation_key = "shopping"
+    _attr_icon = "mdi:cart-outline"
     _attr_supported_features = (
         TodoListEntityFeature.CREATE_TODO_ITEM
         | TodoListEntityFeature.UPDATE_TODO_ITEM
         | TodoListEntityFeature.DELETE_TODO_ITEM
     )
 
-    @property
-    def entity_kind(self) -> str:
-        return "shopping"
-
-    @property
-    def icon(self) -> str:
-        return "mdi:cart-outline"
-
     def _find(self, uid: str) -> dict[str, Any] | None:
-        for s in self.coordinator.data.get("shopping", []):
+        for s in self.coordinator.data["shopping"]:
             if str(s["id"]) == uid:
                 return s
         return None
 
-    async def async_get_todo_items(self) -> list[TodoItem]:
+    @property
+    def todo_items(self) -> list[TodoItem]:
         items: list[TodoItem] = []
-        for s in self.coordinator.data.get("shopping", []):
-            summary = s.get("name") or "Item"
-            if s.get("quantity"):
-                summary = f"{summary} ({s['quantity']})"
+        for s in self.coordinator.data["shopping"]:
             description_parts = [
-                p
-                for p in (s.get("category", ""), s.get("store", ""))
-                if p
+                p for p in (s.get("category", ""), s.get("store", "")) if p
             ]
             items.append(
                 TodoItem(
                     uid=str(s["id"]),
-                    summary=summary,
+                    summary=_shopping_summary(s),
                     status=(
                         TodoItemStatus.COMPLETED
                         if s.get("checked")
@@ -179,26 +169,16 @@ class HuistaakShoppingTodo(_HuistaakTodoBase):
         current = self._find(item.uid)
         if current is None:
             return
-        new_status = item.status
-        old_status = (
-            TodoItemStatus.COMPLETED
-            if current.get("checked")
-            else TodoItemStatus.NEEDS_ACTION
-        )
-        if new_status != old_status:
-            await self._async_write(
-                self._runtime.client.async_check_shopping(
-                    current["id"],
-                    new_status == TodoItemStatus.COMPLETED,
-                    self._member_id,
-                )
+        client = self._runtime.client
+        checked = item.status == TodoItemStatus.COMPLETED
+        # Rename and check are separate API calls; apply both when both changed.
+        if item.summary and item.summary != _shopping_summary(current):
+            await client.async_rename_shopping(
+                current["id"], item.summary, self._member_id
             )
-        elif item.summary and item.summary != current.get("name"):
-            await self._async_write(
-                self._runtime.client.async_update_shopping(
-                    current["id"], name=item.summary, member_id=self._member_id
-                )
-            )
+        if checked != bool(current.get("checked")):
+            await client.async_check_shopping(current["id"], checked, self._member_id)
+        await self.coordinator.async_request_refresh()
 
     async def async_delete_todo_items(self, uids: list[str]) -> None:
         for uid in uids:

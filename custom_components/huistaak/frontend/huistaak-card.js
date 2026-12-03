@@ -74,12 +74,33 @@ class HuistaakCard extends HTMLElement {
     const ids = Object.keys(hass.states).filter(
       (id) => id.startsWith("todo.") && hass.entities?.[id]?.platform === "huistaak"
     );
-    const config = {};
+    // Explicit defaults so the visual editor shows what the card renders.
+    const config = { title: "Huistaak", show_shopping: true };
     const tasks = ids.find((id) => id.includes("task"));
     const shopping = ids.find((id) => id.includes("shopping"));
     if (tasks) config.tasks_entity = tasks;
     if (shopping) config.shopping_entity = shopping;
     return config;
+  }
+
+  // Home Assistant renders this schema as the card's visual editor.
+  static getConfigForm() {
+    const todo = { entity: { domain: "todo", integration: "huistaak" } };
+    const labels = {
+      title: "Titel",
+      tasks_entity: "Takenlijst",
+      shopping_entity: "Boodschappenlijst",
+      show_shopping: "Boodschappen tonen",
+    };
+    return {
+      schema: [
+        { name: "title", selector: { text: {} } },
+        { name: "tasks_entity", required: true, selector: todo },
+        { name: "show_shopping", selector: { boolean: {} } },
+        { name: "shopping_entity", selector: todo },
+      ],
+      computeLabel: (s) => labels[s.name],
+    };
   }
 
   _entities() {
@@ -102,6 +123,7 @@ class HuistaakCard extends HTMLElement {
         .subscribeMessage(
           (msg) => {
             this._items[kind] = msg.items || [];
+            this._error = null; // data arrived, so any earlier failure is over
             this._render();
           },
           { type: "todo/item/subscribe", entity_id }
@@ -162,7 +184,7 @@ class HuistaakCard extends HTMLElement {
       const done = (shopping || []).filter((s) => s.status === "completed");
       shoppingHtml = `
         <div class="section">Boodschappen <span>${open.length}</span></div>
-        <form data-kind="shopping"><input name="item" placeholder="Item toevoegen…" autocomplete="off"></form>
+        <form data-kind="shopping"><input name="summary" placeholder="Item toevoegen…" autocomplete="off"></form>
         ${open.map((s) => this._row("shopping", s, s.description)).join("")}
         ${done.map((s) => this._row("shopping", s, s.description, "done")).join("")}
         ${done.length ? `<button class="clear" data-kind="shopping">${done.length} afgevinkt wissen</button>` : ""}`;
@@ -228,7 +250,8 @@ class HuistaakCard extends HTMLElement {
 
   _onSubmit(e) {
     e.preventDefault();
-    const input = e.target.elements.item;
+    // Not elements.item: that is the collection's item() method, not the field.
+    const input = e.target.elements.summary;
     const text = input.value.trim();
     if (!text) return;
     input.value = "";

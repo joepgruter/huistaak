@@ -7,9 +7,10 @@ from typing import Any, TypedDict
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
+from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .api import HuistaakClient
+from .api import HuistaakApiError, HuistaakClient
 from .const import DEFAULT_UPDATE_INTERVAL, DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
@@ -18,7 +19,6 @@ _LOGGER = logging.getLogger(__name__)
 class HuistaakData(TypedDict):
     instances: list[dict[str, Any]]
     shopping: list[dict[str, Any]]
-    members: list[dict[str, Any]]
     summary: dict[str, Any]
 
 
@@ -36,12 +36,14 @@ class HuistaakCoordinator(DataUpdateCoordinator[HuistaakData]):
             config_entry=entry,
         )
         self.client = client
+        # One device per server, so all entities are grouped under "Huistaak".
+        self.device_info = DeviceInfo(
+            identifiers={(DOMAIN, entry.entry_id)}, name="Huistaak"
+        )
 
     async def _async_update_data(self) -> HuistaakData:
-        instances, shopping, members, summary = await self.client.async_gather_all()
-        return {
-            "instances": instances,
-            "shopping": shopping,
-            "members": members,
-            "summary": summary,
-        }
+        try:
+            instances, shopping, summary = await self.client.async_gather_all()
+        except HuistaakApiError as err:
+            raise UpdateFailed(str(err)) from err
+        return {"instances": instances, "shopping": shopping, "summary": summary}

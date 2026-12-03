@@ -17,18 +17,17 @@ from homeassistant.helpers.selector import (
     SelectSelectorConfig,
 )
 
+from . import resolve_default_member
 from .api import HuistaakApiError, HuistaakAuthError, HuistaakClient
 from .const import CONF_DEFAULT_MEMBER, DOMAIN, USER_MEMBER_MAP
 
 _LOGGER = logging.getLogger(__name__)
 
 
-
 STEP_USER_SCHEMA = vol.Schema(
     {
         vol.Required(CONF_URL): str,
         vol.Optional(CONF_TOKEN, default=""): str,
-        vol.Optional(CONF_DEFAULT_MEMBER, default=""): str,
     }
 )
 
@@ -117,7 +116,8 @@ class HuistaakOptionsFlow(config_entries.OptionsFlow):
                 title="",
                 data={
                     USER_MEMBER_MAP: mapping,
-                    CONF_DEFAULT_MEMBER: user_input.get(CONF_DEFAULT_MEMBER, ""),
+                    # Member id as a string, or "" for none.
+                    CONF_DEFAULT_MEMBER: user_input.get(CONF_DEFAULT_MEMBER) or "",
                 },
             )
 
@@ -136,13 +136,15 @@ class HuistaakOptionsFlow(config_entries.OptionsFlow):
                 if uid == user.id and str(mid) in valid_member_ids:
                     current = str(mid)
             schema[vol.Optional(key, default=current)] = member_select
+        default_member_id = resolve_default_member(
+            entry.options.get(CONF_DEFAULT_MEMBER, entry.data.get(CONF_DEFAULT_MEMBER)),
+            members,
+        )
         schema[
             vol.Optional(
                 CONF_DEFAULT_MEMBER,
-                default=entry.options.get(
-                    CONF_DEFAULT_MEMBER, entry.data.get(CONF_DEFAULT_MEMBER, "")
-                ),
+                default=None if default_member_id is None else str(default_member_id),
             )
-        ] = str
+        ] = member_select
 
         return self.async_show_form(step_id="init", data_schema=vol.Schema(schema))
